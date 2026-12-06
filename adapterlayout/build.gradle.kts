@@ -1,9 +1,11 @@
 import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
-import com.vanniktech.maven.publish.SonatypeHost
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
 
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.vanniktech.maven.publish)
+    alias(libs.plugins.dokka)
 }
 
 group = findProperty("GROUP") as String
@@ -11,10 +13,14 @@ version = findProperty("VERSION_NAME") as String
 
 android {
     namespace = "com.commit451.adapterlayout"
-    compileSdk = 35
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
-        minSdk = 21
+        minSdk = libs.versions.minSdkLibrary.get().toInt()
     }
 
     buildTypes {
@@ -33,7 +39,13 @@ android {
     }
 
     lint {
-        abortOnError = false
+        abortOnError = true
+    }
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
     }
 }
 
@@ -42,9 +54,15 @@ dependencies {
 }
 
 mavenPublishing {
-    configure(AndroidSingleVariantLibrary("release", true, true))
+    configure(
+        AndroidSingleVariantLibrary(
+            variant = "release",
+            sourcesJar = SourcesJar.Sources(),
+            javadocJar = JavadocJar.Dokka("dokkaGeneratePublicationHtml"),
+        ),
+    )
     coordinates("com.commit451.adapterlayout", "adapterlayout", version.toString())
-    publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
+    publishToMavenCentral()
     if (System.getenv("RELEASE_SIGNING_ENABLED") == "true") {
         signAllPublications()
     }
